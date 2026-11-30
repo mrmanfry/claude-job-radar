@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+digest.html
+.pytest_cache/

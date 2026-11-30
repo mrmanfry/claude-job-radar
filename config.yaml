@@ -1,0 +1,95 @@
+# Configurazione del radar: filtri meccanici, soglie, aziende.
+# Le tue preferenze (ruoli, sedi, cosa scartare) stanno in profile.md, non qui.
+
+email:
+  to: you@example.com
+  min_score: 3            # 1-5: sotto questa soglia l'annuncio finisce solo nella lista "sotto soglia"
+  heartbeat_weekday: 0    # 0 = lunedì: quel giorno l'email parte anche senza novità, così sai che il radar è vivo
+
+analysis:
+  model: claude-sonnet-5-5         # valutazione completa di ogni annuncio
+  triage_model: claude-haiku-5-5   # prima scrematura sui soli titoli, molto più economica
+  max_per_run: 80         # tetto di valutazioni complete per esecuzione; l'eccedenza passa al giro dopo
+  dry_run_max: 5          # in prova ne valuta solo 5
+
+filters:
+  # "esclusioni": scarta solo i titoli in title_exclude e lascia giudicare Claude tutto il resto.
+  # "parole_chiave": passa solo chi contiene uno dei termini di title_include (più economico, perde i titoli insoliti).
+  title_mode: esclusioni
+  title_exclude:
+    - intern
+    - internship
+    - tirocinio
+    - graduate
+    - werkstudent
+    - apprentice
+    - recruiter
+    - recruiting
+    - talent acquisition
+    - software engineer
+    - data engineer
+    - machine learning engineer
+    - research scientist
+    - researcher
+    - designer
+    - counsel
+    - paralegal
+    - accountant
+    - payroll
+    # ingegneria e ruoli interni
+    - full-stack
+    - frontend
+    - backend
+    - research engineer
+    - security engineer
+    - platform engineer
+    - product engineer
+    - mobile engineer
+    - android
+    - data scientist
+    - product manager
+    - product marketing
+    - marketing
+    - tax
+    - freelance
+    - talent pool
+    - business development representative
+    - sales development
+    # mercati che richiedono lingue che non parli
+    - german-speaking
+    - german speaking
+    - dutch-speaking
+    - dutch speaking
+    - french
+    - arabic
+    - dach
+    - nordics
+    - benelux
+    - poland
+    - cee
+  title_include: [customer success, solution, value, presales, pre-sales, account executive, account manager, deployment, adoption]
+
+  # Sede. L'Italia ha la priorità; poi i ruoli remoti in Europa; poi l'estero (passa solo se la scrematura lo ritiene eccezionale)
+  locations_italy: [italy, italia, milan, milano, rome, roma]
+  remote_europe: true
+  abroad: true
+  europe_terms: [europe, emea, eu, european union, uk, gb, united kingdom, england, london, ie, ireland, dublin,
+                 germany, munich, münchen, berlin, frankfurt, hamburg, fr, france, paris, spain, madrid,
+                 barcelona, nl, netherlands, amsterdam, ch, switzerland, zurich, zürich, geneva, belgium, brussels,
+                 austria, vienna, portugal, lisbon, sweden, stockholm, denmark, copenhagen, norway, oslo,
+                 finland, helsinki, poland, warsaw, czech republic, prague, luxembourg]
+
+# Aziende monitorate. Per aggiungerne una guarda l'indirizzo del pulsante "Candidati" (vedi README).
+# Esempio: una sola azienda attiva; sotto, il formato per ogni sistema supportato.
+companies:
+  - {name: Anthropic, ats: greenhouse, board: anthropic}
+  # - {name: Example Co, ats: lever, board: exampleco}            # jobs.lever.co/exampleco
+  # - {name: Example Co, ats: ashby, board: exampleco}            # jobs.ashbyhq.com/exampleco
+  # - {name: Example Co, ats: smartrecruiters, board: ExampleCo}  # jobs.smartrecruiters.com/ExampleCo
+  # - name: Example Co                                            # sito Workday (API non ufficiale, può rispondere 429)
+  #   ats: workday
+  #   host: exampleco.wd1.myworkdayjobs.com
+  #   tenant: exampleco
+  #   site: External_Career_Site
+  #   countries: [Italy]
+  #   max_pages: 50

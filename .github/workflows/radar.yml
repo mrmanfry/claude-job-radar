@@ -1,0 +1,65 @@
+name: Radar lavoro
+
+on:
+  # Dopo la configurazione (vedi README) togli il commento per farlo girare ogni lunedì
+  # schedule:
+  #   - cron: "17 5 * * 1"   # 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Prova: niente email e niente stato salvato, il riepilogo finisce tra gli artifact"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # per salvare state/seen.json
+  id-token: write   # per la federazione d'identità con Anthropic (niente chiave API salvata)
+
+concurrency:
+  group: job-radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Esegui il radar
+        env:
+          # Federazione d'identità: identificativi (non segreti) messi in Settings → Variables
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          # In alternativa alla federazione: chiave API classica (se presente ha la precedenza)
+          JOB_RADAR_ANTHROPIC_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: python -m radar
+
+      - name: Allega il riepilogo della prova
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: riepilogo-prova
+          path: digest.html
+          if-no-files-found: ignore
+
+      - name: Salva lo stato
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/seen.json
+          git diff --cached --quiet || git commit -m "Radar: aggiorna stato"
+          git push
