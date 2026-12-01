@@ -90,7 +90,7 @@ class FakeHttp:
 
     def get(self, url, **kw):
         self.calls.append(("GET", url))
-        if "boards-api.greenhouse.io" in url:
+        if "boards-api." in url and "greenhouse.io" in url:
             board = url.split("/boards/")[1].split("/")[0]
             if url.endswith("/jobs"):
                 return FakeResp(GH_LIST if board == "anthropic" else {"jobs": []})
@@ -315,3 +315,24 @@ def test_assess_failures_stop_after_five(tmp_path, monkeypatch):
     assert len(an.seen) == 5 and s["analyzed"] == 0 and s["overflow"] == 3
     subject, html_body, _ = radar_main.digest.build([], [], [], s["errors"], {}, 3)
     assert "(5 volte)" in html_body and "interrotta dopo 5 errori" in html_body
+
+
+def test_greenhouse_eu_usa_l_istanza_eu_e_ripiega_su_quella_standard():
+    from radar.sources import Greenhouse
+
+    http = FakeHttp()
+    src = Greenhouse({"name": "Exein", "ats": "greenhouse", "board": "anthropic", "region": "eu"}, http)
+    assert len(list(src.list_jobs())) > 0
+    assert http.calls[0][1].startswith("https://boards-api.eu.greenhouse.io/")
+
+    class EuGiu(FakeHttp):
+        def get(self, url, **kw):
+            if "boards-api.eu." in url:
+                self.calls.append(("GET", url))
+                raise RuntimeError("404")
+            return super().get(url, **kw)
+
+    http2 = EuGiu()
+    src2 = Greenhouse({"name": "Exein", "ats": "greenhouse", "board": "anthropic", "region": "eu"}, http2)
+    assert len(list(src2.list_jobs())) > 0
+    assert src2.base.startswith("https://boards-api.greenhouse.io/")

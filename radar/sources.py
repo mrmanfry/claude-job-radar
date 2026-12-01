@@ -35,10 +35,25 @@ def _remote_from(*texts: str | None) -> bool:
 class Greenhouse(Source):
     """Job Board API pubblica: https://boards-api.greenhouse.io/v1/boards/{board}/jobs"""
 
-    base = "https://boards-api.greenhouse.io/v1/boards"
+    US = "https://boards-api.greenhouse.io/v1/boards"
+    EU = "https://boards-api.eu.greenhouse.io/v1/boards"  # bacheche su job-boards.eu.greenhouse.io
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.base = self.EU if self.cfg.get("region") == "eu" else self.US
 
     def list_jobs(self) -> Iterator[Job]:
-        data = self.http.get(f"{self.base}/{self.cfg['board']}/jobs").json()
+        try:
+            data = self.http.get(f"{self.base}/{self.cfg['board']}/jobs").json()
+        except Exception as exc:
+            if self.base != self.EU:
+                raise
+            # riserva: se l'istanza EU non risponde, prova quella standard
+            self.base = self.US
+            try:
+                data = self.http.get(f"{self.base}/{self.cfg['board']}/jobs").json()
+            except Exception as exc2:
+                raise RuntimeError(f"EU: {exc}; US: {exc2}") from exc2
         for j in data.get("jobs", []):
             loc = (j.get("location") or {}).get("name") or ""
             yield Job(
